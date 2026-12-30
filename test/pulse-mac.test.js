@@ -30,3 +30,16 @@ test('phone origin follows the TLS connection',()=>{
   assert(sameHost(req));
   req.headers.origin='http://'+req.headers.host;assert(!sameHost(req));
 });
+test('a reset during a denied upgrade only closes that client',()=>{
+  const {EventEmitter}=require('node:events');
+  const server=new EventEmitter(),socket=new EventEmitter();
+  let closed=false;
+  socket.destroy=()=>{closed=true};
+  socket.end=reply=>{
+    assert.match(reply,/^HTTP\/1.1 403/);
+    socket.emit('error',Object.assign(new Error('reset'),{code:'ECONNRESET'}));
+  };
+  require('../lib/access').access({app:{use(){}},server,wss:{},addresses:()=>[]});
+  server.emit('upgrade',{socket:{remoteAddress:'192.168.0.12'},headers:{host:'other.invalid'},url:'/'},socket);
+  assert(closed);
+});
