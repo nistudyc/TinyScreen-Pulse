@@ -1,0 +1,54 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pulse · AI 小电视</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;background:#0e1118;color:#f2f4ff;font:15px -apple-system,BlinkMacSystemFont,sans-serif;display:grid;place-items:center}
+main{width:min(92vw,730px);margin:4vh auto}header,section,nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header,footer{padding:16px 0}header{font-size:13px;letter-spacing:1.5px}b{color:#a8b8ff}section{padding:22px;border:1px solid #2a3042;border-radius:28px;background:#151923;gap:24px}
+img{width:100%;display:block;border-radius:15px}button{font:inherit;color:inherit;cursor:pointer;border:0;padding:0;background:none;text-align:left;width:52%;flex-shrink:0}
+aside{flex:1;min-width:0}h1{font-size:24px;margin:0 0 20px}p,small,footer,#signal{color:#abb3c7}p{line-height:1.65;margin-bottom:4px;font-size:13px}
+.detail{min-width:0;overflow-wrap:anywhere;line-height:1.45}.detail small{display:block;margin-top:4px}.row em{flex:none}.row{border-top:1px solid #303649;padding:14px 0;font-size:14px}strong{font-weight:550}em{font-style:normal;color:#91a2bf;font-size:13px}
+a{color:#bdcaff;text-decoration:none}a:hover{text-decoration:underline}footer{font-size:13px;padding:18px 6px}#signal{letter-spacing:0}
+@media(max-width:600px){section{display:block;padding:16px}main{width:min(92vw,395px)}button{width:100%}aside{padding:18px 4px 4px}h1{font-size:19px;margin-bottom:10px}header{font-size:12px}.row{padding:10px 0}footer{font-size:12px}}
+</style>
+<main><header><strong><b>▂▅▇</b>　TINY SCREEN</strong><span id="signal">连接中</span></header><section>
+<button aria-label="清除当前提醒" id="panel"><img alt="Pulse 小屏实时预览" src="/manage/live.png" id="lcd"></button>
+<aside><h1 id="title">任务状态</h1><div id="rows"></div>
+<p id="hint">轻点画面可清除当前提醒。清除不会批准或中断任务。</p></aside></section>
+<footer><span>Pulse 大字 · 240 × 240</span><nav><a href="/settings">主题与轮播</a><a href="/access.html">连接手机</a></nav></footer></main>
+<script>
+const $=s=>document.getElementById(s);let ver='',alerting=false;
+const names={codex:'Codex',dsh:'DSH',antigravity:'Antigravity'};
+const labels={working:'运行中',done:'已完成',approval:'待审核',error:'出错了'};
+async function refresh(){
+ try{
+ const r=await fetch('/manage/tasks',{cache:'no-store'});if(!r.ok)throw Error();
+ const {rows,version,screen}=await r.json();ver=version;
+ $('signal').textContent=({push:'● 小电视已连接 · WSS',poll:'小电视轮询中',offline:'小电视离线',unstable:'连接不稳定'})[screen]||'正在检测';
+ $('signal').style.color=screen==='push'?'#45e4b1':'#abb3c7';
+ const active=rows.find(x=>x.active);alerting=!!active&&active.state!=='working';
+ $('hint').hidden=!alerting;
+ $('title').textContent=alerting?names[active.agent]+' · '+labels[active.state]:rows.length?rows.length+' 个任务运行中':'当前空闲';
+ $('rows').replaceChildren();
+ for(const [a,name] of Object.entries(names)){
+  const list=rows.filter(x=>x.agent===a),el=document.createElement('div');el.className='row';
+  if(rows.length && !list.length)continue;
+  if(list.length){
+    for(const x of list){
+      const row=document.createElement('div');row.className='row';
+      const detail=document.createElement('div');detail.className='detail';
+      const title=document.createElement('strong'),project=document.createElement('small'),tag=document.createElement('em');
+      project.textContent=(x.active?'▶ ':'')+name+(x.project && x.project!=='未归档'?' · '+x.project:'');
+      if(x.active)project.style.color='#b7c6ff';
+      title.textContent=x.title||name;tag.textContent=labels[x.state]||x.state;
+      tag.style.color=({error:'#ff6969',approval:'#ffce5d',done:'#56ddb9'})[x.state]||'#b7c6ff';
+      detail.append(title,project);row.append(detail,tag);$('rows').append(row);
+    }
+    continue;
+  }
+  const n=document.createElement('strong');n.textContent=name;const t=document.createElement('em');
+  t.textContent='空闲';el.append(n,t);$('rows').append(el);
+ }
+ }catch{$('signal').textContent='Mac 服务未连接';alerting=false}
+}
+$('panel').onclick=async()=>{if(alerting){await fetch('/api/reset',{method:'POST',headers:{'X-TinyScreen-Version':ver}});refresh()}};
+refresh();setInterval(refresh,1500);setInterval(()=>{if(!document.hidden&&$('lcd').complete)$('lcd').src='/manage/live.png?t='+Date.now()},330);
+</script></html>
